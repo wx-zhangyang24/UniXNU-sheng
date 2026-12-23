@@ -1,4 +1,4 @@
-name: sheng macOS / iPadOS dualboot (unixnu 80GiB)
+name: sheng iPadOS 27 1TB userdata
 
 on:
   workflow_dispatch:
@@ -229,7 +229,7 @@ jobs:
           rustup toolchain install "$RUST_CHANNEL" --profile minimal --component rust-src
           rustup default "$RUST_CHANNEL"
 
-      - name: Prepare installation (58 GiB Data seed & signed root policies)
+      - name: Prepare installation (900 GiB Data seed & signed root policies)
         working-directory: UniXNU
         env:
           DEFCONFIG: ${{ steps.cfg.outputs.defconfig }}
@@ -251,11 +251,11 @@ jobs:
           fi
           python3 ../device/scripts/prepare-macos-install.py "${args[@]}"
 
-      - name: Build boot images and kernel (unixnu partition target)
+      - name: Build boot images and kernel (userdata partition target)
         id: build-images
         working-directory: device
         run: |
-          grep -Fq 'static const char wanted[] = "unixnu";' "../${{ steps.cfg.outputs.work_dir }}/tree/drivers/ShengUfs/RootLayout.h"
+          grep -Fq 'static const char wanted[] = "userdata";' "../${{ steps.cfg.outputs.work_dir }}/tree/drivers/ShengUfs/RootLayout.h"
           args=(--os "${{ steps.cfg.outputs.os_arg }}")
           if [ "$TARGET_OS" = ipados27 ]; then
             args+=(--init-data)
@@ -267,7 +267,7 @@ jobs:
             --unixnu ../UniXNU \
             --uefi ../uefi-sheng
 
-      - name: Build 80 GiB unixnu root storage image
+      - name: Build 1 TB userdata root storage image
         if: inputs.root_storage
         working-directory: UniXNU
         run: |
@@ -286,9 +286,9 @@ jobs:
           cat artifacts-boot/SHA256SUMS
 
           if [ "$BUILD_ROOT_STORAGE" = true ]; then
-            cp "$WORK_DIR/userdata/userdata-root.json" artifacts-root/unixnu-root.json
+            cp "$WORK_DIR/userdata/userdata-root.json" artifacts-root/userdata-root.json
             if [ "$TARGET_OS" = ipados27 ]; then
-              mv "$WORK_DIR/userdata/unixnu-ipados27-80g.sparse.img" artifacts-root/
+              mv "$WORK_DIR/userdata/userdata-ipados27-1tb.sparse.img" artifacts-root/
             else
               zstd -T0 -3 --sparse "$WORK_DIR/userdata/userdata-root.img" -o artifacts-root/unixnu-root.img.zst
             fi
@@ -300,7 +300,7 @@ jobs:
       - name: Upload boot images and installation seed
         uses: actions/upload-artifact@v4
         with:
-          name: sheng-${{ env.TARGET_OS }}-unixnu-boot-${{ inputs.page_size }}-${{ inputs.ram }}
+          name: sheng-${{ env.TARGET_OS }}-userdata-boot-${{ inputs.page_size }}-${{ inputs.ram }}
           path: artifacts-boot/
           compression-level: 0
           retention-days: 3
@@ -309,7 +309,7 @@ jobs:
         if: inputs.root_storage
         uses: actions/upload-artifact@v4
         with:
-          name: sheng-${{ env.TARGET_OS }}-unixnu-root-${{ inputs.page_size }}
+          name: sheng-${{ env.TARGET_OS }}-userdata-root-${{ inputs.page_size }}
           path: artifacts-root/
           compression-level: 0
           retention-days: 3

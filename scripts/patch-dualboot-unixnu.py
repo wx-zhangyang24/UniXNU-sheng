@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Configure a disposable sheng checkout for the 80 GiB unixnu partition."""
+"""Configure a disposable sheng checkout for the tablet's full 1 TB userdata partition."""
 import argparse
 from pathlib import Path
 import tomllib
 
 DEVICE = Path(__file__).resolve().parents[1]
-OLD = 'static const char wanted[] = "userdata";'
-NEW = 'static const char wanted[] = "unixnu";'
+SELECTOR = 'static const char wanted[] = "userdata";'
+FIRST_LBA = 3094592
+LAST_LBA = 257745914
+DATA_GIB = 900
 
 
 def configure(device, os_name, page_size):
@@ -14,8 +16,8 @@ def configure(device, os_name, page_size):
     text = path.read_text()
     board = tomllib.loads(text)
     layout = board["userdata"]
-    if (layout["first_lba"], layout["last_lba"], layout["lba_bytes"]) != (43035392, 64006911, 4096):
-        raise ValueError("Expected the sheng 80 GiB unixnu layout")
+    if (layout["first_lba"], layout["last_lba"], layout["lba_bytes"]) != (FIRST_LBA, LAST_LBA, 4096):
+        raise ValueError("Expected the sheng 1 TB userdata layout")
     ipad = os_name == "ipados27"
     profile = "ipados-27.0.1-24A446" if ipad else "macos-27.3-26C5035r"
     config = "sheng_ipados27" if ipad else "sheng_macos"
@@ -29,17 +31,18 @@ def configure(device, os_name, page_size):
     text = text.replace(f'"{profile}" = "{previous}"', f'"{profile}" = "{defconfig}"')
     if ipad:
         # build-boot-runtime.py takes this from the board's runtime request.
-        text = text.replace("data_gib = 215\n", "data_gib = 58\n", 1)
+        text = text.replace("data_gib = 900\n", "data_gib = 900\n", 1)
     board = tomllib.loads(text)
     selected = board if ipad else board["os_overrides"][profile]
-    if board["package"]["defconfig"][profile] != defconfig or selected["payload"]["runtime"]["data_gib"] != 58:
-        raise ValueError("Unexpected dual-boot configuration or Data size")
+    if board["package"]["defconfig"][profile] != defconfig:
+        raise ValueError("Unexpected defconfig selection")
+    if ipad and selected["payload"]["runtime"]["data_gib"] != DATA_GIB:
+        raise ValueError("Unexpected iPadOS Data size")
     target = device / "drivers/ShengUfs/RootLayout.h"
-    driver = target.read_text().replace(OLD, NEW)
-    if driver.count(NEW) != 1 or driver.count("static const char wanted[]") != 1:
-        raise ValueError("Expected a single ShengUfs partition selector")
+    driver = target.read_text()
+    if driver.count(SELECTOR) != 1 or driver.count("static const char wanted[]") != 1:
+        raise ValueError("Expected the original userdata partition selector")
     path.write_text(text, newline="\n")
-    target.write_text(driver, newline="\n")
     return {"os_arg": "27" if ipad else "macos-27", "defconfig": defconfig,
             "work_dir": f"UniXNU/out/sheng/{profile}/{config}"}
 

@@ -14,9 +14,9 @@
 
 
 ["userdata"]
-# Dual-boot unixnu partition (80.000 GiB carved from tail of 256 GB userdata, preserving HyperOS).
-"first_lba" = 43035392
-"last_lba" = 64006911
+# Full 1 TB userdata partition of the 16 GiB / 1 TB Xiaomi Pad 6S Pro (254651323 4096-byte blocks).
+"first_lba" = 3094592
+"last_lba" = 257745914
 "lba_bytes" = 4096
 
 
@@ -94,7 +94,7 @@ tool = "scripts/build-boot-runtime.py"
 target = "ios27"
 build = "24A446"
 gpu_backend = "native"
-data_gib = 215
+data_gib = 900
 skip_setup = true
 trust_components = ["StaticTrustCache", "Cryptex1,SystemTrustCache", "Cryptex1,AppTrustCache"]
 wallpapers = ["ipados27", "ipados27-floating"]

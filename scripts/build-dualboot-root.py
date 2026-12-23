@@ -11,14 +11,15 @@ import sys
 
 DEVICE = Path(__file__).resolve().parents[1]
 GIB = 1 << 30
-CAPACITY = 80 * GIB
+CAPACITY = 254651323 * 4096
+DATA_GIB = 900
 
 
 def check_layout(seed, root_bytes, capacity):
     with seed.open('rb') as stream:
         magic, version, block, size = struct.unpack('<8sIIQ', stream.read(24))
-    if (magic, version, block, size) != (b'DBRDISK1', 1, 4096, 58 * GIB):
-        raise ValueError('Expected a packed 58 GiB Data seed')
+    if (magic, version, block, size) != (b'DBRDISK1', 1, 4096, DATA_GIB * GIB):
+        raise ValueError('Expected a packed 900 GiB Data seed')
     # Match seed-data-grow.py and ShengUfs: store header, bitmap, 4 MiB guard and log.
     bitmap = (size // block + 8 * block - 1) // (8 * block)
     required = root_bytes + size + (1 + bitmap + 1024) * block + GIB
@@ -57,10 +58,10 @@ def main():
     if ([w['name'] for w in data['windows']] != names or
             [o['name'] for o in data['objects']] != [f'{n}.vroot' for n in names]):
         raise ValueError('Root windows and policy tables do not match the selected profile')
-    data.update(partition='unixnu', os_profile=ctx.work.parent.name, data_gib=58)
+    data.update(partition='userdata', os_profile=ctx.work.parent.name, data_gib=DATA_GIB)
     if args.os == '27':
         # FILL the entire tail to clear the old macOS store, including its header.
-        sparse = image.with_name('unixnu-ipados27-80g.sparse.img')
+        sparse = image.with_name('userdata-ipados27-1tb.sparse.img')
         subprocess.run([sys.executable, DEVICE / 'scripts/make-userdata-full.py',
                         '--raw', image, str(CAPACITY), sparse], check=True)
         data.update(sparse_image=sparse.name, expanded_bytes=CAPACITY)
